@@ -63,7 +63,7 @@ function updateMarkers() {
 }
 
 // データ取得
-fetch('/api/spots')
+fetch(window.SCRIPT_ROOT + '/api/spots')
     .then(response => response.json())
     .then(spots => {
         spots.forEach(spot => {
@@ -221,7 +221,7 @@ document.getElementById('generate-plan-btn')?.addEventListener('click', async fu
     const duration = document.getElementById('duration').value;
     
     try {
-        const generateResponse = await fetch('/api/generate', {
+        const generateResponse = await fetch(window.SCRIPT_ROOT + '/api/generate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -233,7 +233,7 @@ document.getElementById('generate-plan-btn')?.addEventListener('click', async fu
         
         const result = await generateResponse.json();
         
-        const saveResponse = await fetch('/api/plans', {
+        const saveResponse = await fetch(window.SCRIPT_ROOT + '/api/plans', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -246,7 +246,7 @@ document.getElementById('generate-plan-btn')?.addEventListener('click', async fu
         });
         
         const saveResult = await saveResponse.json();
-        window.location.href = `/pamphlet/${saveResult.plan_id}`;
+        window.location.href = `${window.SCRIPT_ROOT}/pamphlet/${saveResult.plan_id}`;
         
     } catch (error) {
         console.error(error);

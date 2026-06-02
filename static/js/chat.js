@@ -6,7 +6,7 @@ let allSpots = [];
 // 1. ページ読み込み時にスポットデータを全件取得
 document.addEventListener('DOMContentLoaded', async function() {
     try {
-        const response = await fetch('/api/spots');
+        const response = await fetch(window.SCRIPT_ROOT + '/api/spots');
         allSpots = await response.json();
         console.log(`${allSpots.length}件のスポットデータを読み込みました`);
     } catch (error) {
@@ -60,7 +60,7 @@ async function sendMessage() {
     const loadingId = showLoading();
 
     try {
-        const response = await fetch('/api/chat', {
+        const response = await fetch(window.SCRIPT_ROOT + '/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -249,5 +249,5 @@ function showMapNavigationButton(spots, duration) {
 
 // マップページへ遷移
 function navigateToMap() {
-    window.location.href = '/map';
+    window.location.href = window.SCRIPT_ROOT + '/map';
 }

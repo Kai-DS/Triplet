@@ -138,7 +138,7 @@
         <button class="btn btn-primary btn-lg" id="download-pdf-btn">
             📄 PDFダウンロード
         </button>
-        <a href="/map" class="btn btn-outline-primary btn-lg">
+        <a href="{{ url_for('map_page') }}" class="btn btn-outline-primary btn-lg">
             新しいプランを作る
         </a>
         <button class="btn btn-outline-danger btn-lg" onclick="deletePlan({{ plan.id }})">
@@ -225,13 +225,13 @@ function deletePlan(planId) {
     if (!confirm('このプランを削除してもよろしいですか？\n削除すると元に戻せません。')) {
         return;
     }
-    fetch(`/api/plans/${planId}`, { method: 'DELETE' })
+    fetch(`${window.SCRIPT_ROOT}/api/plans/${planId}`, { method: 'DELETE' })
     .then(response => response.json())
     .then(data => {
         if (data.error) alert(data.error);
         else {
             alert('プランを削除しました');
-            window.location.href = '/myplans';
+            window.location.href = window.SCRIPT_ROOT + '/myplans';
         }
     })
     .catch(error => {

@@ -1,15 +1,17 @@
 # ai_service.py
 import os
-import google.generativeai as genai
 from dotenv import load_dotenv
 
 load_dotenv()
 
 def configure_genai():
+    # 重いライブラリは関数内で遅延import（CGIでの毎回起動を軽くするため）
+    import google.generativeai as genai
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise ValueError("GEMINI_API_KEYが設定されていません")
     genai.configure(api_key=api_key)
+    return genai
 
 def generate_plan(spots, departure="博多駅", duration="朝から半日"):
     """
@@ -21,7 +23,7 @@ def generate_plan(spots, departure="博多駅", duration="朝から半日"):
     - "1日": 9:00-18:00 (9時間) - ランチ込み
     """
     try:
-        configure_genai()
+        genai = configure_genai()
         model = genai.GenerativeModel("gemini-flash-latest")
 
         spot_names = [spot['name'] for spot in spots]
@@ -121,7 +123,7 @@ def recommend_extra_spots(spots):
     選択されたスポットの周辺や関連性から、追加のおすすめスポットを2つ提案する
     """
     try:
-        configure_genai()
+        genai = configure_genai()
         model = genai.GenerativeModel("gemini-flash-latest")
         
         spot_names = [spot['name'] for spot in spots]
@@ -213,7 +215,7 @@ def chat_with_ai(message, conversation_history=None, available_spots=None):
         available_spots: データベースに登録されているスポットのリスト
     """
     try:
-        configure_genai()
+        genai = configure_genai()
         model = genai.GenerativeModel("gemini-flash-latest")
 
         # スポットリストを文字列に変換（カテゴリー別に整理）
@@ -297,7 +299,7 @@ def chat_with_ai(message, conversation_history=None, available_spots=None):
 def suggest_spot_description(name, category, address=None):
     """OSMインポート時の説明文生成"""
     try:
-        configure_genai()
+        genai = configure_genai()
         model = genai.GenerativeModel("gemini-flash-latest")
         prompt = f"福岡市の観光スポット「{name}」（カテゴリ:{category}, 住所:{address}）の魅力を60文字以内で説明してください。"
         response = model.generate_content(prompt)
