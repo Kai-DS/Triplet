@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Triplet - 福岡観光パンフレット自動生成{% endblock %}
+
+{% block extra_css %}
+<style>
+    .hero-section {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 100px 0;
+        position: relative;
+        z-index: 1;
+    }
+    
+    .hero-section * {
+        position: relative;
+        z-index: 2;
+    }
+    
+    .hero-section .btn {
+        cursor: pointer;
+        pointer-events: auto;
+        z-index: 10;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="hero-section text-center text-white">
+    <div class="container">
+        <h1 class="display-3 fw-bold mb-4">🗺️ 地図とAI🐣で、<br>あなただけの福岡旅パンフレットを1分で</h1>
+        <p class="lead mb-5">マップ上で行きたい観光スポットを選び、AIがルートや紹介文をまとめて、<br>オリジナルの観光パンフレット（HTML/PDF）を自動生成</p>
+        <div class="d-grid gap-3 d-sm-flex justify-content-center">
+            <a href="{{ url_for('map_page') }}" class="btn btn-light btn-lg px-5" style="z-index: 100;">自分でスポットを選ぶ</a>
+            <a href="{{ url_for('chat') }}" class="btn btn-outline-light btn-lg px-5" style="z-index: 100;">AI🐣におすすめを聞く</a>
+        </div>
+    </div>
+</div>
+
+<div class="container my-5">
+    <div class="row text-center g-4">
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <div class="feature-icon bg-primary bg-gradient text-white rounded-circle mb-3 mx-auto" style="width: 80px; height: 80px; display: flex; align-items: center; justify-content: center;">
+                        <span style="font-size: 2rem;">📍</span>
+                    </div>
+                    <h3 class="h5">1. 選ぶ</h3>
+                    <p class="text-muted">地図上で行きたいスポットをクリックして選択</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <div class="feature-icon bg-success bg-gradient text-white rounded-circle mb-3 mx-auto" style="width: 80px; height: 80px; display: flex; align-items: center; justify-content: center;">
+                        <span style="font-size: 2rem;">🤖</span>
+                    </div>
+                    <h3 class="h5">2. 生成</h3>
+                    <p class="text-muted">AIが最適なルートと紹介文を自動生成</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <div class="feature-icon bg-info bg-gradient text-white rounded-circle mb-3 mx-auto" style="width: 80px; height: 80px; display: flex; align-items: center; justify-content: center;">
+                        <span style="font-size: 2rem;">📄</span>
+                    </div>
+                    <h3 class="h5">3. 持ち歩く</h3>
+                    <p class="text-muted">PDFでダウンロードしてそのまま旅行へ</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="bg-light py-5 mt-5">
+    <div class="container text-center">
+        <h2 class="mb-4">今すぐ福岡旅行のプランを作成しよう</h2>
+        <a href="{{ url_for('map_page') }}" class="btn btn-primary btn-lg">プラン作成を始める</a>
+    </div>
+</div>
+{% endblock %}

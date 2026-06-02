@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}{{ plan.title }} - Triplet{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pamphlet.css') }}">
+<style>
+    /* 番号付きマーカーのスタイル（ベース） */
+    .numbered-marker-icon {
+        color: white;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        text-align: center;
+        line-height: 26px;
+        font-weight: bold;
+        font-family: Arial, sans-serif;
+        border: 2px solid white;
+        box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+        font-size: 14px;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+    
+    .popup-order {
+        font-weight: bold;
+        margin-right: 5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+    <div class="pamphlet-container" id="pamphlet-area">
+        <div class="pamphlet-header">
+            <h1>🌸 {{ plan.title }}</h1>
+            
+            <div class="pamphlet-meta">
+                <div class="pamphlet-meta-item">
+                    <span>📅</span>
+                    <span>作成日: {{ plan.created_at.strftime('%Y年%m月%d日') }}</span>
+                </div>
+                {% if plan.departure %}
+                <div class="pamphlet-meta-item">
+                    <span>🚉</span>
+                    <span>出発: {{ plan.departure }}</span>
+                </div>
+                {% endif %}
+                {% if plan.duration %}
+                <div class="pamphlet-meta-item">
+                    <span>⏱️</span>
+                    <span>{{ plan.duration }}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div id="meal-warning" class="alert alert-warning mt-3" style="display:none;">
+            ⚠️ このプランには食事が含まれていませんが、大丈夫ですか？
+        </div>
+        <div id="night-view-warning" class="alert alert-info mt-3" style="display:none;">
+            ℹ️ このプランは朝から半日のため、夜景ではなく昼間の展望となります。
+        </div>
+
+        <div id="pamphlet-map" class="map-preview"></div>
+
+        <div class="schedule-timeline mt-5">
+            <h2 class="mb-4">📝 当日のスケジュール</h2>
+            
+            {% if ai_schedule and ai_schedule|length > 0 %}
+                {% for item in ai_schedule %}
+                <div class="schedule-item">
+                    <div class="schedule-time">
+                        {{ item.time if item.time else "Spot " ~ loop.index }}
+                    </div>
+                    <div class="schedule-content">
+                        <div class="schedule-spot-name">
+                            {{ item.spot if item.spot else item.place }}
+                        </div>
+                        <p class="schedule-description">
+                            {{ item.description if item.description else item.activity }}
+                        </p>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                {% if plan.departure %}
+                <div class="schedule-item">
+                    <div class="schedule-time">START</div>
+                    <div class="schedule-content">
+                        <div class="schedule-spot-name">{{ plan.departure }}</div>
+                        <p class="schedule-description">旅のスタート！</p>
+                    </div>
+                </div>
+                {% endif %}
+                {% for plan_spot in plan.plan_spots|sort(attribute='order') %}
+                <div class="schedule-item">
+                    <div class="schedule-time">Spot {{ loop.index }}</div>
+                    <div class="schedule-content">
+                        <div class="schedule-spot-name">{{ plan_spot.spot.name }}</div>
+                        <span class="badge bg-secondary mb-2">{{ plan_spot.spot.category }}</span>
+                        <p class="schedule-description">{{ plan_spot.spot.description }}</p>
+                    </div>
+                </div>
+                {% endfor %}
+            {% endif %}
+            
+            <div class="schedule-item">
+                <div class="schedule-time">GOAL</div>
+                <div class="schedule-content">
+                    <div class="schedule-spot-name">お疲れ様でした！</div>
+                    <p class="schedule-description">素敵な思い出になりますように。</p>
+                </div>
+            </div>
+        </div>
+
+        {% if ai_recommendations and ai_recommendations|length > 0 %}
+        <div class="recommendation-box mt-5">
+            <h3>✨ 時間に余裕があればここもおすすめ！</h3>
+            <div class="row">
+                {% for rec in ai_recommendations %}
+                <div class="col-md-6">
+                    <div class="recommendation-item p-3 border rounded bg-white h-100">
+                        <strong class="d-block text-primary mb-2" style="font-size: 1.1rem;">
+                            📍 {{ rec.name }}
+                        </strong>
+                        <p class="text-muted small mb-0">{{ rec.description }}</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+    
+    <div class="action-buttons mt-4 mb-5 d-flex gap-3 justify-content-center">
+        <button class="btn btn-primary btn-lg" id="download-pdf-btn">
+            📄 PDFダウンロード
+        </button>
+        <a href="/map" class="btn btn-outline-primary btn-lg">
+            新しいプランを作る
+        </a>
+        <button class="btn btn-outline-danger btn-lg" onclick="deletePlan({{ plan.id }})">
+            🗑️ このプランを削除
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/pamphlet.js') }}"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const spots = {{ spots | tojson | safe }};
+    
+    // ★ 順番ごとの色パレット（10色）
+    const orderColors = [
+        '#ff4757', // 1: 赤
+        '#2ed573', // 2: 緑
+        '#1e90ff', // 3: 青
+        '#ffa502', // 4: オレンジ
+        '#9b59b6', // 5: 紫
+        '#ff6b81', // 6: ピンク
+        '#5352ed', // 7: インディゴ
+        '#e17055', // 8: 茶色
+        '#00cec9', // 9: 水色
+        '#2f3542'  // 10: 黒グレー
+    ];
+
+    if (spots.length > 0) {
+        const map = L.map('pamphlet-map');
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        const bounds = [];
+        const latlngs = [];
+
+        spots.forEach((spot, i) => {
+            const orderNum = i + 1;
+            
+            // 順番に応じて色を取得（10個以上はループ）
+            const bgColor = orderColors[i % orderColors.length];
+            
+            // 番号付きのカスタムアイコン
+            const numberedIcon = L.divIcon({
+                className: 'custom-icon-wrapper',
+                html: `<div class="numbered-marker-icon" style="background-color: ${bgColor};">${orderNum}</div>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15],
+                popupAnchor: [0, -15]
+            });
+
+            L.marker([spot.lat, spot.lng], { icon: numberedIcon })
+             .addTo(map)
+             .bindPopup(`<span class="popup-order" style="color: ${bgColor};">${orderNum}.</span> <b>${spot.name}</b>`);
+             
+            bounds.push([spot.lat, spot.lng]);
+            latlngs.push([spot.lat, spot.lng]);
+        });
+
+        // 矢印（線）を引く
+        if (latlngs.length > 1) {
+            L.polyline(latlngs, {
+                color: '#2d3436',
+                weight: 3,
+                opacity: 0.6,
+                dashArray: '5, 10'
+            }).addTo(map);
+        }
+
+        if (bounds.length > 0) {
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+    }
+});
+
+function deletePlan(planId) {
+    if (!confirm('このプランを削除してもよろしいですか？\n削除すると元に戻せません。')) {
+        return;
+    }
+    fetch(`/api/plans/${planId}`, { method: 'DELETE' })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) alert(data.error);
+        else {
+            alert('プランを削除しました');
+            window.location.href = '/myplans';
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('削除処理に失敗しました');
+    });
+}
+</script>
+{% endblock %}

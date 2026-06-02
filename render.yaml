@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: triplet
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    envVars:
+      # SECRET_KEY は Render が安全なランダム値を自動生成します
+      - key: SECRET_KEY
+        generateValue: true
+      # GEMINI_API_KEY はダッシュボードで手動入力（シークレット扱い）
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FLASK_DEBUG
+        value: "false"

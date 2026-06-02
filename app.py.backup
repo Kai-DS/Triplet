@@ -1,0 +1,289 @@
+# app.py - Triplet メインアプリケーション
+import os
+import click
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+from werkzeug.security import generate_password_hash, check_password_hash
+from dotenv import load_dotenv
+from models_orm import db, User, Spot, Plan, PlanSpot
+from forms import SignupForm, LoginForm
+from decorators import login_required
+from ai_service import generate_plan, recommend_extra_spots, chat_with_ai, suggest_plan
+from osm_service import import_osm_spots, import_sample_spots
+
+# 環境変数の読み込み
+load_dotenv()
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'triplet-secret-key')
+
+# データベースパスの設定（instanceディレクトリを自動作成）
+instance_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'instance')
+os.makedirs(instance_path, exist_ok=True)
+db_path = os.path.join(instance_path, 'database.db')
+app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{db_path}'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# データベースの初期化
+db.init_app(app)
+
+# データベーステーブルの作成
+with app.app_context():
+    db.create_all()
+    print(f"✓ データベースを初期化しました: {db_path}")
+
+# ==================== ページルート ====================
+
+@app.route('/')
+def index():
+    """トップページ"""
+    return render_template('index.html')
+
+@app.route('/signup', methods=['GET', 'POST'])
+def signup():
+    """新規登録"""
+    form = SignupForm()
+    if form.validate_on_submit():
+        hashed_password = generate_password_hash(form.password.data)
+        new_user = User(username=form.username.data, password=hashed_password)
+        db.session.add(new_user)
+        db.session.commit()
+        flash('アカウントが作成されました！ログインしてください。', 'success')
+        return redirect(url_for('login'))
+    return render_template('signup.html', form=form)
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    """ログイン"""
+    form = LoginForm()
+    if form.validate_on_submit():
+        user = User.query.filter_by(username=form.username.data).first()
+        if user and check_password_hash(user.password, form.password.data):
+            session['user_id'] = user.id
+            session['username'] = user.username
+            flash('ログインしました！', 'success')
+            return redirect(url_for('map_page'))
+        else:
+            flash('ユーザー名またはパスワードが間違っています。', 'danger')
+    return render_template('login.html', form=form)
+
+@app.route('/logout')
+def logout():
+    """ログアウト"""
+    session.clear()
+    flash('ログアウトしました。', 'info')
+    return redirect(url_for('index'))
+
+@app.route('/map')
+def map_page():
+    """マップ＆プラン作成画面"""
+    return render_template('map.html')
+
+@app.route('/pamphlet/<int:plan_id>')
+def pamphlet(plan_id):
+    """パンフレット表示"""
+    plan = Plan.query.get_or_404(plan_id)
+    # plan_spotsをorder順にソート
+    sorted_plan_spots = sorted(plan.plan_spots, key=lambda ps: ps.order)
+    spots = [ps.spot for ps in sorted_plan_spots]
+    return render_template('pamphlet.html', plan=plan, spots=spots)
+
+@app.route('/chat')
+def chat():
+    """AIチャット画面"""
+    return render_template('chat.html')
+
+@app.route('/myplans')
+@login_required
+def myplans():
+    """マイプラン一覧"""
+    user_id = session.get('user_id')
+    plans = Plan.query.filter_by(user_id=user_id).order_by(Plan.created_at.desc()).all()
+    return render_template('myplans.html', plans=plans)
+
+# ==================== API エンドポイント ====================
+
+@app.route('/api/spots', methods=['GET'])
+def get_spots():
+    """スポット一覧取得"""
+    category = request.args.get('category')
+    if category:
+        spots = Spot.query.filter_by(category=category).all()
+    else:
+        spots = Spot.query.all()
+    
+    spots_data = [{
+        'id': s.id,
+        'name': s.name,
+        'lat': s.lat,
+        'lng': s.lng,
+        'category': s.category,
+        'description': s.description,
+        'address': s.address
+    } for s in spots]
+    
+    return jsonify(spots_data)
+
+@app.route('/api/generate', methods=['POST'])
+def generate_plan_api():
+    """プラン生成"""
+    data = request.json
+    spots = data.get('spots', [])
+    departure = data.get('departure', '博多駅')
+    duration = data.get('duration', '半日')
+    
+    if len(spots) < 2:
+        return jsonify({"error": "スポットを2つ以上選択してください"}), 400
+    
+    try:
+        result = generate_plan(spots, departure, duration)
+        return jsonify(result)
+    except Exception as e:
+        print(f"プラン生成エラー: {e}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/plans', methods=['POST'])
+def save_plan():
+    """プラン保存"""
+    data = request.json
+    user_id = session.get('user_id')
+    
+    new_plan = Plan(
+        user_id=user_id,
+        title=data.get('title', '無題のプラン'),
+        departure=data.get('departure'),
+        duration=data.get('duration'),
+        generated_text=data.get('generated_text')
+    )
+    db.session.add(new_plan)
+    db.session.flush()
+    
+    # スポットの関連付け
+    for idx, spot_id in enumerate(data.get('spot_ids', [])):
+        plan_spot = PlanSpot(plan_id=new_plan.id, spot_id=spot_id, order=idx)
+        db.session.add(plan_spot)
+    
+    db.session.commit()
+    
+    return jsonify({"plan_id": new_plan.id, "message": "プランを保存しました"})
+
+@app.route('/api/recommend', methods=['POST'])
+def recommend_spots_api():
+    """おすすめスポット追加"""
+    data = request.json
+    selected_spots = data.get('selected_spots', [])
+    duration = data.get('duration', '半日')
+    
+    all_spots_objs = Spot.query.all()
+    all_spots = [{
+        'id': s.id,
+        'name': s.name,
+        'category': s.category,
+        'description': s.description
+    } for s in all_spots_objs]
+    
+    try:
+        recommendations = recommend_extra_spots(selected_spots, duration, all_spots)
+        return jsonify({"recommendations": recommendations})
+    except Exception as e:
+        print(f"おすすめ生成エラー: {e}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/chat', methods=['POST'])
+def chat_api():
+    """AIチャット"""
+    data = request.json
+    message = data.get('message', '')
+    
+    if not message:
+        return jsonify({"error": "メッセージが空です"}), 400
+    
+    # スポット情報を取得
+    spots_objs = Spot.query.limit(50).all()
+    spots = [{
+        'name': s.name,
+        'category': s.category,
+        'description': s.description
+    } for s in spots_objs]
+    
+    try:
+        response = chat_with_ai(message, spots)
+        return jsonify({"response": response})
+    except Exception as e:
+        print(f"チャットエラー: {e}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/suggest', methods=['POST'])
+def suggest_plan_api():
+    """AIプラン提案"""
+    data = request.json
+    preferences = data.get('preferences', {})
+    
+    all_spots_objs = Spot.query.all()
+    all_spots = [{
+        'id': s.id,
+        'name': s.name,
+        'category': s.category,
+        'description': s.description
+    } for s in all_spots_objs]
+    
+    try:
+        result = suggest_plan(preferences, all_spots)
+        return jsonify(result)
+    except Exception as e:
+        print(f"プラン提案エラー: {e}")
+        return jsonify({"error": str(e)}), 500
+
+# ==================== CLIコマンド ====================
+
+@app.cli.command("import-spots")
+@click.option('--sample', is_flag=True, help='サンプルデータをインポート')
+def import_spots_command(sample):
+    """OSMまたはサンプルスポットをインポート"""
+    if sample:
+        count = import_sample_spots()
+        click.echo(f"✓ {count}件のサンプルスポットをインポートしました。")
+    else:
+        click.echo("福岡市の観光スポットをOpenStreetMapから取得します...")
+        click.echo("※ この処理には数分かかる場合があります")
+        count = import_osm_spots()
+        click.echo(f"✓ {count}件のスポットをインポートしました。")
+
+@app.cli.command("init-db")
+def init_db_command():
+    """データベースを初期化"""
+    db.create_all()
+    click.echo("✓ データベースを初期化しました。")
+
+@app.cli.command("create-admin")
+@click.argument('username')
+@click.argument('password')
+def create_admin_command(username, password):
+    """管理者ユーザーを作成"""
+    existing = User.query.filter_by(username=username).first()
+    if existing:
+        click.echo(f"✗ ユーザー '{username}' は既に存在します。")
+        return
+    
+    hashed_password = generate_password_hash(password)
+    admin = User(username=username, password=hashed_password)
+    db.session.add(admin)
+    db.session.commit()
+    click.echo(f"✓ 管理者ユーザー '{username}' を作成しました。")
+
+# ==================== エラーハンドラー ====================
+
+@app.errorhandler(404)
+def not_found(error):
+    """404エラー"""
+    return render_template('index.html'), 404
+
+@app.errorhandler(500)
+def internal_error(error):
+    """500エラー"""
+    db.session.rollback()
+    return render_template('index.html'), 500
+
+# ==================== アプリケーション起動 ====================
+
+if __name__ == '__main__':
+    app.run(debug=True, port=5001)

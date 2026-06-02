@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}マイプラン - Triplet{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2>📋 マイプラン</h2>
+            <p class="text-muted">これまでに作成した観光プラン一覧</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{{ url_for('map_page') }}" class="btn btn-primary">
+                ➕ 新しいプランを作成
+            </a>
+        </div>
+    </div>
+    
+    {% if plans %}
+    <div class="row g-4">
+        {% for plan in plans %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">{{ plan.title }}</h5>
+                    <p class="card-text text-muted small">
+                        <span>📅 {{ plan.created_at.strftime('%Y/%m/%d') }}</span>
+                        {% if plan.departure %}
+                        <br><span>🚉 出発: {{ plan.departure }}</span>
+                        {% endif %}
+                        {% if plan.duration %}
+                        <br><span>⏱️ {{ plan.duration }}</span>
+                        {% endif %}
+                    </p>
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('pamphlet', plan_id=plan.id) }}" class="btn btn-primary">
+                            プランを見る
+                        </a>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent border-top-0">
+                    <small class="text-muted">
+                        {% if plan.plan_spots %}
+                        📍 {{ plan.plan_spots | length }}箇所
+                        {% endif %}
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-5">
+        <div class="mb-4">
+            <span style="font-size: 4rem;">📭</span>
+        </div>
+        <h4 class="mb-3">まだプランがありません</h4>
+        <p class="text-muted mb-4">マップからスポットを選んで、最初のプランを作成しましょう！</p>
+        <a href="{{ url_for('map_page') }}" class="btn btn-primary btn-lg">
+            プラン作成を始める
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

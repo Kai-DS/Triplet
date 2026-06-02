@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}マップ - Triplet{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="/static/css/style.css">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-9">
+            <div id="map"></div>
+        </div>
+
+        <div class="col-md-3 sidebar">
+            <div class="card mb-3" style="height: calc(100vh - 100px); overflow-y: auto;">
+                <div class="card-header bg-white sticky-top">
+                    <h5 class="mb-0">🗺️ プラン作成</h5>
+                </div>
+                <div class="card-body">
+                    <h6 class="text-muted small mb-2">スポット検索</h6>
+                    <div class="input-group mb-3">
+                        <span class="input-group-text bg-light">🔍</span>
+                        <input type="text" class="form-control" id="spot-search-input" placeholder="名前で検索...">
+                    </div>
+
+                    <div class="mb-4">
+                        <h6 class="text-muted small mb-2">選択中のスポット</h6>
+                        <ul id="selected-spots-list" class="list-group mb-2">
+                            <li class="list-group-item text-muted small text-center p-3" id="empty-message">
+                                マップからスポットを選択してください
+                            </li>
+                        </ul>
+                        <div id="selected-count" class="text-end text-muted small" style="font-size: 0.8rem;">
+                            現在: 0箇所
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <h6 class="text-muted small mb-2">
+                        カテゴリフィルター
+                        <span id="category-count" class="badge bg-primary ms-2">0件表示中</span>
+                    </h6>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <div class="form-check">
+                                <input class="form-check-input category-filter" type="checkbox" value="history" id="filter-history" checked>
+                                <label class="form-check-label small" for="filter-history">⛩️ 歴史</label>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-check">
+                                <input class="form-check-input category-filter" type="checkbox" value="museum" id="filter-museum" checked>
+                                <label class="form-check-label small" for="filter-museum">🏛️ 博物館</label>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-check">
+                                <input class="form-check-input category-filter" type="checkbox" value="gourmet" id="filter-gourmet" checked>
+                                <label class="form-check-label small" for="filter-gourmet">🍜 グルメ</label>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-check">
+                                <input class="form-check-input category-filter" type="checkbox" value="shopping" id="filter-shopping" checked>
+                                <label class="form-check-label small" for="filter-shopping">🛍️ 買い物</label>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-check">
+                                <input class="form-check-input category-filter" type="checkbox" value="viewpoint" id="filter-viewpoint" checked>
+                                <label class="form-check-label small" for="filter-viewpoint">🌃 展望</label>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-check">
+                                <input class="form-check-input category-filter" type="checkbox" value="nature" id="filter-nature" checked>
+                                <label class="form-check-label small" for="filter-nature">🌳 自然</label>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-check">
+                                <input class="form-check-input category-filter" type="checkbox" value="shrine" id="filter-shrine" checked>
+                                <label class="form-check-label small" for="filter-shrine">🙏 神社</label>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-check">
+                                <input class="form-check-input category-filter" type="checkbox" value="chain" id="filter-chain" checked>
+                                <label class="form-check-label small" for="filter-chain">🏪 チェーン店</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+                    
+                    <h6 class="text-muted small mb-2">プラン設定</h6>
+                    <div class="mb-2">
+                        <label for="departure" class="form-label small">出発地</label>
+                        <select class="form-select form-select-sm" id="departure">
+                            <option value="博多エリア / 博多駅">博多エリア / 博多駅</option>
+                            <option value="天神エリア / 天神駅">天神エリア / 天神駅</option>
+                            <option value="中洲エリア / 中洲川端駅">中洲エリア / 中洲川端駅</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="duration" class="form-label small">滞在時間</label>
+                        <select class="form-select form-select-sm" id="duration">
+                            <option value="朝から半日">朝から半日</option>
+                            <option value="夕方から半日">夕方から半日</option>
+                            <option value="1日">1日</option>
+                        </select>
+                    </div>
+                    
+                    <button class="btn btn-primary w-100 py-2 fw-bold" id="generate-plan-btn" disabled>
+                        この内容でプラン生成
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/js/map.js"></script>
+{% endblock %}
